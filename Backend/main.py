@@ -137,6 +137,9 @@ def transfer(request: TransferRequest):
                 detail = "User Not Found"
             )
 
+        conn.execute("INSERT INTO transfers (from_id, to_id, amount) VALUES (?, ?, ?)", (request.from_id, request.to_id, request.amount)
+        )
+
         conn.execute("COMMIT")
 
         return "success"

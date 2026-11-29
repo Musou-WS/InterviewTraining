@@ -82,4 +82,45 @@ def test_get_account_returns_balance(tmp_path, monkeypatch):
     assert response.status_code == 404
     assert response.json()["detail"] == "User Not Found"
 
+def test_successful_transfer_updates_balances_and_history(tmp_path, monkeypatch):
+    # init temp app and temp db
+    db_path, client = initApp(tmp_path, monkeypatch)
+    # check transfer rowcount before
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.row_factory = sqlite3.Row # name mode
+        row_before = conn.execute("SELECT COUNT(*) AS count FROM transfers").fetchone()
+    finally:
+        conn.close()
+    rowcount_before = row_before["count"]
+    # check api
+    response = client.post(
+        "/transfers",
+        json={
+            "from_id": 1,
+            "to_id": 2,
+            "amount": 3000
+        }
+    )
+    assert response.status_code == 200
+    # check status after transfer
+    response = client.get("/accounts/1")
+    assert response.json()["balance"] == 94500
+    response = client.get("/accounts/2")
+    assert response.json()["balance"] == 54800
+    # check transfer after
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.row_factory = sqlite3.Row # name mode
+        row_after = conn.execute("SELECT COUNT(*) AS count FROM transfers").fetchone()
+        row_new = conn.execute("SELECT * FROM transfers ORDER BY id DESC LIMIT 1").fetchone()
+    finally:
+        conn.close()
+    rowcount_after= row_after["count"]
+
+    assert rowcount_after == rowcount_before+1
+    assert row_new["from_id"] == 1
+    assert row_new["to_id"] == 2
+    assert row_new["amount"] == 3000
+
 # test directly push to main
