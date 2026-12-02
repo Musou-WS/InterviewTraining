@@ -134,4 +134,37 @@ def test_missing_receiver_rolls_back(tmp_path, monkeypatch):
     assert transfers_before == transfers_after
     assert balances_before == balances_after
 
+def test_invalid_amount_keeps_balances_and_history(tmp_path, monkeypatch):
+    # init temp app and temp db
+    db_path, client = initApp(tmp_path, monkeypatch)
+    # check transfer before
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.row_factory = sqlite3.Row # name mode
+        transfers_before = conn.execute("SELECT * FROM transfers WHERE from_id IN (?, ?) OR to_id IN (?, ?) ORDER BY id", (1, 2, 1, 2)).fetchall()
+        balances_before = conn.execute("SELECT id, balance FROM accounts WHERE id IN (?, ?) ORDER BY id", (1, 2)).fetchall()
+    finally:
+        conn.close()
+    # check api
+    response = client.post(
+        "/transfers",
+        json={
+            "from_id": 1,
+            "to_id": 2,
+            "amount": 0
+        }
+    )
+    assert response.status_code == 422
+    # check transfer after
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.row_factory = sqlite3.Row # name mode
+        transfers_after = conn.execute("SELECT * FROM transfers WHERE from_id IN (?, ?) OR to_id IN (?, ?) ORDER BY id", (1, 2, 1, 2)).fetchall()
+        balances_after = conn.execute("SELECT id, balance FROM accounts WHERE id IN (?, ?) ORDER BY id", (1, 2)).fetchall()
+    finally:
+        conn.close()
+
+    assert transfers_before == transfers_after
+    assert balances_before == balances_after
+
 # test directly push to main
